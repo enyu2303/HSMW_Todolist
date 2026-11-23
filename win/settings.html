@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>할일목록 설정</title>
+<style>
+  body { margin: 0; padding: 18px; font-family: "Malgun Gothic", "맑은 고딕", "Segoe UI", -apple-system, sans-serif; font-size: 13px; background: #f3f3f3; color: #222; user-select: none; }
+  .line { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .lab { width: 64px; flex: none; }
+  .val { width: 46px; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
+  input[type=range] { flex: 1; }
+  .seg { display: flex; flex: 1; }
+  .seg button { flex: 1; padding: 5px 0; border: 1px solid #c8c8c8; background: #fff; font: inherit; color: inherit; }
+  .seg button + button { border-left: 0; }
+  .seg button:first-child { border-radius: 5px 0 0 5px; } .seg button:last-child { border-radius: 0 5px 5px 0; }
+  .seg button.on { background: #dcdcdc; font-weight: 700; }
+  .foot { text-align: right; }
+  .foot button { font: inherit; padding: 4px 12px; }
+  @media (prefers-color-scheme: dark) { body { background: #2b2b2b; color: #eee; } .seg button { background: #3a3a3a; color: #eee; border-color: #555; } .seg button.on { background: #5b5b5b; } }
+</style>
+</head>
+<body>
+  <div class="line"><span class="lab">디자인</span>
+    <div class="seg" id="theme"><button data-t="basic">기본</button><button data-t="ggd">구스구스덕</button><button data-t="amongus">어몽어스</button></div>
+  </div>
+  <div class="line"><span class="lab">구구덕 색</span>
+    <div class="seg" id="skin"><button data-k="brown">갈색</button><button data-k="green">초록</button><button data-k="purple">보라</button><button data-k="gray">회색</button></div>
+  </div>
+  <div class="line"><span class="lab">글꼴</span>
+    <div class="seg" id="fmode"><button data-m="system">기본</button><button data-m="game">게임</button></div>
+  </div>
+  <div class="line"><span class="lab">폭</span><input type="range" id="width" min="200" max="700" step="10"><span class="val" id="wv"></span></div>
+  <div class="line"><span class="lab">글자 크기</span><input type="range" id="font" min="70" max="200" step="5"><span class="val" id="fv"></span></div>
+  <div class="line"><span class="lab">투명도</span><input type="range" id="alpha" min="20" max="100" step="5"><span class="val" id="av"></span></div>
+  <div class="foot"><button id="reset">기본값으로</button></div>
+<script>
+  const $ = id => document.getElementById(id);
+  function show(s) {
+    document.querySelectorAll('#theme button').forEach(b => b.classList.toggle('on', b.dataset.t === s.theme));
+    document.querySelectorAll('#skin button').forEach(b => { b.classList.toggle('on', b.dataset.k === (s.ggdSkin || 'brown')); b.disabled = s.theme !== 'ggd'; });
+    document.querySelectorAll('#fmode button').forEach(b => b.classList.toggle('on', b.dataset.m === (s.fontMode || 'game')));
+    $('width').value = s.width; $('wv').textContent = Math.round(s.width);
+    $('font').value = Math.round(s.fontScale * 100); $('fv').textContent = Math.round(s.fontScale * 100) + '%';
+    $('alpha').value = Math.round(s.alpha * 100); $('av').textContent = Math.round(s.alpha * 100) + '%';
+  }
+  document.querySelectorAll('#theme button').forEach(b => b.onclick = () => api.setSettings({ theme: b.dataset.t }));
+  document.querySelectorAll('#skin button').forEach(b => b.onclick = () => api.setSettings({ ggdSkin: b.dataset.k }));
+  document.querySelectorAll('#fmode button').forEach(b => b.onclick = () => api.setSettings({ fontMode: b.dataset.m }));
+  $('width').oninput = e => api.setSettings({ width: +e.target.value });
+  $('font').oninput = e => api.setSettings({ fontScale: +e.target.value / 100 });
+  $('alpha').oninput = e => api.setSettings({ alpha: +e.target.value / 100 });
+  $('reset').onclick = () => api.setSettings({ width: 300, fontScale: 1, alpha: 1 });
+  api.on('settings', show);
+  api.init().then(({ settings }) => show(settings));
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+{
+  "name": "todo-overlay",
+  "productName": "할일목록",
+  "version": "1.0.0",
+  "description": "화면 왼쪽 위에 항상 떠 있는 업무 목록",
+  "main": "main.js",
+  "author": "EDIT",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "icon": "node icon.js",
+    "dist:win": "node icon.js && electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "local.edit.todolist",
+    "productName": "할일목록",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "icon.js",
+      "index.html",
+      "settings.html",
+      "app.js",
+      "style.css",
+      "fonts/**"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "할일목록",
+      "artifactName": "TodoList-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "TodoList-Portable-${version}.${ext}"
+    }
+  }
+}

@@ -1,0 +1,97 @@
+@font-face { font-family: "NK"; src: url("fonts/NotoSansKR.ttf"); font-weight: 100 900; }
+@font-face { font-family: "AR"; src: url("fonts/Arimo.ttf"); font-weight: 400 700; }
+html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+* { box-sizing: border-box; }
+body { font-family: "Malgun Gothic", "맑은 고딕", "Segoe UI", -apple-system, "Apple SD Gothic Neo", sans-serif; user-select: none; -webkit-user-select: none; }
+#root { width: var(--w, 300px); color: #fff; --f: 1; }
+.ol { text-shadow: 1px 1px 0 rgba(0,0,0,.85), -1px -1px 0 rgba(0,0,0,.85), 1px -1px 0 rgba(0,0,0,.85), -1px 1px 0 rgba(0,0,0,.85); }
+.btn { cursor: default; }
+.drag { cursor: default; }
+input { font-family: inherit; color: #fff; background: transparent; border: 0; outline: 0; padding: 0; margin: 0; width: 100%; }
+input::placeholder { color: rgba(255,255,255,.5); }
+
+.row { display: flex; align-items: baseline; position: relative; }
+.row .txt { flex: 1; word-break: keep-all; overflow-wrap: anywhere; }
+.row .ic { flex: none; display: inline-flex; align-self: center; }
+.row .ic svg { width: calc(16px * var(--f)); height: calc(16px * var(--f)); display: block; }
+.row .del { flex: none; visibility: hidden; opacity: .7; font-size: calc(10px * var(--f)); font-weight: 700; padding: 0 2px 0 6px; }
+.row:hover .del { visibility: visible; }
+.row:hover { background: rgba(255,255,255,.08); }
+.row.dragging { background: rgba(255,255,255,.14); box-shadow: 0 2px 10px rgba(0,0,0,.55); z-index: 5; }
+.add { display: flex; align-items: center; }
+.add .plus { flex: none; width: calc(18px * var(--f)); text-align: center; opacity: .5; font-weight: 700; }
+
+/* ───── 기본 ───── */
+.basic .box { background: rgba(0,0,0,.72); border: 1px solid rgba(255,255,255,.12); border-radius: 10px; padding: 10px 12px; box-shadow: 0 4px 14px rgba(0,0,0,.35); margin: 0 0 14px 0; }
+.basic .head { display: flex; align-items: center; gap: 6px; }
+.basic .title { font-size: calc(14px * var(--f)); font-weight: 700; flex: 1; }
+.basic .cnt { font-size: calc(12px * var(--f)); font-weight: 600; opacity: .7; }
+.basic .cnt.all { color: #5cdb6b; opacity: 1; }
+.basic .col { width: calc(22px * var(--f)); text-align: center; font-size: calc(12px * var(--f)); }
+.basic .pbar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.15); margin: 8px 0 6px; overflow: hidden; }
+.basic .fill { height: 100%; background: #5cdb6b; border-radius: 3px; transition: width .25s; }
+.basic .row { gap: 8px; padding: 3px 4px; border-radius: 5px; font-size: calc(13px * var(--f)); }
+.basic .row.done .txt { color: #5cdb6b; text-decoration: line-through; }
+.basic .row .ic { color: rgba(255,255,255,.85); }
+.basic .add { gap: 8px; padding: 2px 4px; font-size: calc(13px * var(--f)); }
+
+/* ───── 구스구스덕 느낌 (게임 캡처 실측: 금빛 갈색 테두리 + 짙은 갈색 바탕) ───── */
+/* 맵마다 다른 색 (스팀 공식 스크린샷·사용자 캡처 실측) */
+#root { --edge: #4f330f; --edgeLow: #5e3d14; --shine: #805721; --line: #0f0300; --head: rgba(26,13,0,.95); --bar: rgba(10,5,0,.95); }
+#root.skin-green { --edge: #03361c; --edgeLow: #054221; --shine: #14663d; --line: #000503; --head: rgba(0,8,4,.95); --bar: rgba(0,1,0,.95); }
+#root.skin-purple { --edge: #0d0533; --edgeLow: #140840; --shine: #2b0f61; --line: #000005; --head: rgba(0,0,15,.95); --bar: rgba(0,0,3,.95); }
+#root.skin-gray { --edge: #69696e; --edgeLow: #87878f; --shine: #b5b3bd; --line: #030305; --head: rgba(28,34,50,.95); --bar: rgba(17,16,24,.95); } /* 블랙 스완 맵 실측 */
+.ggd .pbar, .ggd .head { position: relative; border: calc(4px * var(--f) + 1px) solid var(--edge); border-bottom-color: var(--edgeLow); outline: 1px solid var(--line); outline-offset: -1px; box-shadow: inset 0 0 0 1px var(--line); }
+/* 테두리 위·아래의 비스듬한 반짝 줄 (게임 테두리 무늬, 자리는 상자 폭 비율) */
+.ggd .sh { position: absolute; height: calc(4px * var(--f) + 1px); background: var(--shine); transform: skewX(-45deg); transform-origin: bottom left; pointer-events: none; }
+.ggd .sh.t { top: calc(-4px * var(--f) - 1px); }
+.ggd .sh.b { bottom: calc(-4px * var(--f) - 1px); }
+.ggd .pbar { height: calc(34px * var(--f)); background: var(--bar); padding: calc(2px * var(--f) + 1px); }
+.ggd .fill { height: 100%; background: #5cdb6b; transition: width .25s; }
+.ggd .head { margin-top: calc(12px * var(--f)); display: flex; align-items: center; height: calc(48px * var(--f)); background: var(--head);
+  padding: 0 calc(17px * var(--f) - 1px) 0 calc(8.7px * var(--f) - 1px); }
+.ggd .title { flex: 1; font-size: calc(22.5px * var(--f)); font-weight: 800; }
+.ggd .col { width: calc(24px * var(--f)); height: calc(24px * var(--f)); display: flex; align-items: center; justify-content: center; }
+.ggd .tri { display: block; width: calc(12.4px * var(--f)); height: calc(8px * var(--f)); background: #fff; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.ggd .tri.dn { clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.ggd .list { margin: 0 calc(3.4px * var(--f)); background: rgba(148,143,135,.96); }
+.ggd .row { gap: calc(14.7px * var(--f)); padding: calc(7.4px * var(--f)) 10px calc(7.4px * var(--f)) calc(9px * var(--f)); font-size: calc(16px * var(--f)); font-weight: 600; letter-spacing: .06em; }
+.ggd .row .ic svg { width: calc(11px * var(--f)); height: calc(11px * var(--f)); }
+.ggd .row .del { width: calc(10px * var(--f) + 4px); padding: 0; margin: 0 calc(24.6px * var(--f) - 10px) 0 calc(-8.8px * var(--f)); text-align: center; letter-spacing: 0; } /* ✕는 글자만큼만 자리 잡고 ▲ 밑에 */
+.ggd .row input { letter-spacing: .06em; }
+.ggd .row.done .txt { color: #5cdb6b; text-decoration: line-through; text-decoration-color: #5cdb6b; }
+.ggd .add { gap: calc(14.7px * var(--f)); padding: calc(6px * var(--f)) 10px calc(6px * var(--f)) calc(9px * var(--f)); font-size: calc(14px * var(--f)); }
+.ggd .add .plus { width: calc(11px * var(--f)); }
+
+/* ───── 어몽어스 느낌 (한국어판 플레이 화면 실측, 진행 바 높이 H = 36·f 기준) ─────
+   목록 칸 폭 = 가장 긴 글자만큼 + 오른쪽 '일과' 세로 탭 칸(폭 0.73H · 높이 2.55H) → 아래 모서리가 꺾임 */
+.amongus { --panel: rgba(149,149,149,.556); --autext: #d6d6d6; }
+.amongus .pbar { position: relative; height: calc(36px * var(--f)); background: #000; padding: calc(2.45px * var(--f)); }
+.amongus .track { height: 100%; background: #1a1a1a; border: calc(3.9px * var(--f)) solid #bdc7c7; padding: calc(1.95px * var(--f)); }
+.amongus .tin { position: relative; height: 100%; background: #3d523d; overflow: hidden; }
+.amongus .fill { height: 100%; background: #4ddb54; transition: width .25s; }
+.amongus .tick { position: absolute; top: 0; height: 100%; width: calc(2.9px * var(--f)); margin-left: calc(-1.45px * var(--f)); background: #000; }
+.amongus .lbl { position: absolute; left: calc(10.8px * var(--f)); top: 0; height: 100%; display: flex; align-items: center; transform: translateY(calc(-0.7px * var(--f)));
+  font-size: calc(11.2px * var(--f)); font-weight: 700; white-space: nowrap;
+  text-shadow: .5px .5px 0 rgba(0,0,0,.85), -.5px -.5px 0 rgba(0,0,0,.85), .5px -.5px 0 rgba(0,0,0,.85), -.5px .5px 0 rgba(0,0,0,.85); }
+.amongus .list { margin: calc(9.7px * var(--f)) 0 0 calc(1.6px * var(--f)); width: max-content; max-width: calc(100% - 1.6px * var(--f)); display: flex; align-items: flex-start; }
+.amongus .items { min-width: calc(190px * var(--f)); min-height: calc(92px * var(--f)); background: var(--panel); padding: calc(8.5px * var(--f)) 0 calc(8px * var(--f)) calc(5px * var(--f)); }
+.amongus .tab { flex: none; background: var(--panel); width: calc(26px * var(--f)); height: calc(92px * var(--f)); display: flex; align-items: center; justify-content: center;
+  writing-mode: vertical-rl; text-orientation: sideways; transform: rotate(180deg); font-size: calc(16px * var(--f)); font-weight: 400; color: var(--autext); }
+.amongus .tab.solo { margin: calc(9.7px * var(--f)) 0 0 calc(1.6px * var(--f)); height: calc(56px * var(--f)); }
+.amongus .row { gap: 8px; padding: calc(1.7px * var(--f)) calc(4px * var(--f)) calc(1.7px * var(--f)) calc(8px * var(--f)); font-size: calc(16.5px * var(--f)); font-weight: 400; color: var(--autext); line-height: 1.12; }
+.amongus .row .txt.ol, .amongus .row input, .amongus .tab.ol { text-shadow: .7px .7px 0 rgba(0,0,0,.85), -.7px -.7px 0 rgba(0,0,0,.85), .7px -.7px 0 rgba(0,0,0,.85), -.7px .7px 0 rgba(0,0,0,.85); }
+.amongus .row:hover { background: rgba(255,255,255,.06); }
+.amongus .row.done .txt { color: #45d62b; }
+.amongus .add { gap: 8px; padding: 2.5px 8px; font-size: calc(14px * var(--f)); display: none; }
+.amongus .add input { width: calc(150px * var(--f)); }
+.amongus .list:hover .add, .amongus .add.show { display: flex; }
+
+/* ───── 글꼴: 게임 (Noto Sans KR · 영문 진행 바 Arimo) ───── */
+#root.fgame { font-family: "NK", "Malgun Gothic", sans-serif; }
+#root.fgame input { font-family: "NK", "Malgun Gothic", sans-serif; }
+#root.fgame.ggd .title { font-weight: 900; }
+#root.fgame.ggd .row { font-weight: 700; }
+#root.fgame.amongus .lbl { font-family: "AR", "NK", sans-serif; font-weight: 700; }
+#root.fgame.amongus .row, #root.fgame.amongus .row input { font-family: "AR", "NK", sans-serif; } /* 영문은 Arial 계열, 한글은 Noto */
+.ggd .add input:not(:placeholder-shown), .ggd .row input { text-shadow: 1px 1px 0 rgba(0,0,0,.85), -1px -1px 0 rgba(0,0,0,.85), 1px -1px 0 rgba(0,0,0,.85), -1px 1px 0 rgba(0,0,0,.85); } /* 적는 동안에도 외곽선 */

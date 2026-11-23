@@ -1,0 +1,10 @@
+# 빌드 결과물 (소스에서 다시 만들 수 있음)
+할일목록.app/
+배포/
+win/node_modules/
+win/dist/
+
+# 기타
+.DS_Store
+.claude/
+win/build/
