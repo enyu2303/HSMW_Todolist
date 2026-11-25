@@ -663,6 +663,15 @@ struct ListView: View {
         .padding(.leading, theme == .basic ? 4 : (theme == .ggd ? f(9) : 10))
         .padding(.trailing, theme == .basic ? 4 : 10)
         .padding(.vertical, theme == .basic ? 2 : (theme == .ggd ? f(6) : 6))
+        // 추가 줄 어디를 눌러도(+ 표시·여백 포함): 창이 키보드를 받고 커서를 입력칸에 넣음
+        .contentShape(Rectangle())
+        .simultaneousGesture(TapGesture().onEnded {
+            actions.focusPanel()
+            DispatchQueue.main.async { focus = .add }
+        })
+        .onChange(of: focus) { v in   // macOS 13도 되게 옛 모양 (여기선 창을 깨우지 않음: 켤 때 자동으로 커서가 들어와 FCP 키보드를 뺏게 됨)
+            inputLog("입력칸 커서 = \(v.map { "\($0)" } ?? "없음")")
+        }
     }
 }
 
@@ -751,6 +760,47 @@ struct SettingsView: View {
 final class Panel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    // 키보드를 안 가로채는 창이라, 입력칸을 눌러도 창이 키보드를 못 받거나(첫 클릭은 창만 깨우고 끝)
+    // 입력칸에 커서가 안 들어가서 치는 글자가 갈 곳이 없던 것 → 입력칸을 누르면 먼저 키보드를 받게 함
+    override func sendEvent(_ e: NSEvent) {
+        if e.type == .leftMouseDown, let cv = contentView {
+            let p = (cv.superview ?? cv).convert(e.locationInWindow, from: nil)
+            let hit = cv.hitTest(p)
+            let isText = isTextInput(hit)
+            if isText && !isKeyWindow { makeKey() }
+            inputLog("클릭 \(hit.map { String(describing: type(of: $0)) } ?? "-") 입력칸=\(isText) 키창=\(isKeyWindow)")
+        } else if e.type == .keyDown {
+            // 글자는 적지 않음: 키가 어디로 가는지만
+            let fr = firstResponder
+            if !(fr is NSTextView) { inputLog("키 입력 갈 곳 없음 (받는 곳: \(fr.map { String(describing: type(of: $0)) } ?? "-"))") }
+        }
+        super.sendEvent(e)
+    }
+}
+
+func isTextInput(_ v: NSView?) -> Bool {
+    var cur = v
+    while let c = cur {
+        if c is NSTextField || c is NSTextView { return true }
+        cur = c.superview
+    }
+    return false
+}
+
+// 입력 문제 추적용 짧은 기록 (~/Library/Logs/할일목록.log, 글자 내용은 안 남김, 200KB 넘으면 새로)
+func inputLog(_ s: String) {
+    let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/할일목록.log")
+    let f = DateFormatter(); f.dateFormat = "MM-dd HH:mm:ss.SSS"
+    let line = "\(f.string(from: Date())) \(s)\n"
+    if let a = try? FileManager.default.attributesOfItem(atPath: url.path), (a[.size] as? Int ?? 0) > 200_000 {
+        try? FileManager.default.removeItem(at: url)
+    }
+    if let h = try? FileHandle(forWritingTo: url) {
+        h.seekToEndOfFile(); h.write(line.data(using: .utf8)!); try? h.close()
+    } else {
+        try? line.write(to: url, atomically: true, encoding: .utf8)
+    }
 }
 
 final class Host<V: View>: NSHostingView<V> {
