@@ -80,32 +80,94 @@ final class Store: ObservableObject {
         lastMtime = mtime()
     }
 
+    // ───────── 실행 취소 (⌘Z / ⇧⌘Z, 메뉴) ─────────
+    // 바꾸기 직전 목록을 통째로 기억했다가 되돌림 (앱을 끄면 사라짐 → 지운 글은 '지운 항목.md'에도 남김)
+    let undo: UndoManager = {
+        let u = UndoManager(); u.levelsOfUndo = 100; u.groupsByEvent = false; return u
+    }()
+    private func record(_ before: [TodoItem], _ name: String) {
+        guard before != items else { return }
+        undo.beginUndoGrouping()
+        undo.registerUndo(withTarget: self) { s in
+            let cur = s.items
+            s.items = before; s.save()
+            s.record(cur, name)   // 되돌린 걸 다시 실행할 수 있게
+        }
+        undo.setActionName(name)
+        undo.endUndoGrouping()
+    }
+    var undoTitle: String? { undo.canUndo ? "실행 취소: \(undo.undoActionName)" : nil }
+    var redoTitle: String? { undo.canRedo ? "다시 실행: \(undo.redoActionName)" : nil }
+    func undoLast() { if undo.canUndo { undo.undo() } }
+    func redoLast() { if undo.canRedo { undo.redo() } }
+
+    // 지운 글 보관 (앱을 껐다 켜도 찾을 수 있게): 같은 폴더 '지운 항목.md' 맨 뒤에 날짜와 함께
+    private func keepDeleted(_ gone: [TodoItem]) {
+        guard !gone.isEmpty else { return }
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH:mm"
+        let lines = gone.map { "- [\($0.done ? "x" : " ")] \($0.text)  (\(f.string(from: Date())) 지움)" }.joined(separator: "\n") + "\n"
+        let u = url.deletingLastPathComponent().appendingPathComponent("지운 항목.md")
+        if let h = try? FileHandle(forWritingTo: u) {
+            h.seekToEndOfFile(); h.write(lines.data(using: .utf8)!); try? h.close()
+        } else {
+            try? lines.write(to: u, atomically: true, encoding: .utf8)
+        }
+    }
+    private func short(_ t: String) -> String { t.count > 14 ? String(t.prefix(14)) + "…" : t }
+
     func toggle(_ id: UUID) {
         guard let i = items.firstIndex(where: { $0.id == id }) else { return }
+        let b = items
         items[i].done.toggle(); save()
+        record(b, items[i].done ? "'\(short(items[i].text))' 체크" : "'\(short(items[i].text))' 체크 해제")
     }
     func add(_ text: String) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
+        let b = items
         items.append(TodoItem(text: t, done: false)); save()
+        record(b, "'\(short(t))' 추가")
     }
-    func remove(_ id: UUID) { items.removeAll { $0.id == id }; save() }
+    func remove(_ id: UUID) {
+        let b = items
+        let gone = items.filter { $0.id == id }
+        items.removeAll { $0.id == id }; save()
+        keepDeleted(gone)
+        record(b, "'\(short(gone.first?.text ?? ""))' 삭제")
+    }
     func rename(_ id: UUID, _ text: String) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let i = items.firstIndex(where: { $0.id == id }) else { return }
-        if t.isEmpty { items.remove(at: i) } else { items[i].text = t }
+        let b = items
+        if t.isEmpty { keepDeleted([items[i]]); items.remove(at: i) } else { items[i].text = t }
         save()
+        record(b, t.isEmpty ? "'\(short(b[i].text))' 삭제" : "'\(short(t))' 수정")
+    }
+    // 끌어서 순서 바꾸기: 끌기 시작할 때 목록을 기억했다가 놓을 때 한 번에 기록
+    private var dragBefore: [TodoItem]?
+    func beginDrag() { if dragBefore == nil { dragBefore = items } }
+    func endDrag() {
+        save()
+        if let b = dragBefore { record(b, "순서 바꾸기") }
+        dragBefore = nil
     }
     func moveLive(from: Int, to: Int) {
         guard items.indices.contains(from), items.indices.contains(to), from != to else { return }
         let it = items.remove(at: from); items.insert(it, at: to)
     }
-    func clearDone() { items.removeAll { $0.done }; save() }
+    func clearDone() {
+        let b = items
+        keepDeleted(items.filter { $0.done })
+        items.removeAll { $0.done }; save()
+        record(b, "완료한 항목 지우기")
+    }
     func move(_ id: UUID, by d: Int) {
         guard let i = items.firstIndex(where: { $0.id == id }) else { return }
         let j = i + d
         guard items.indices.contains(j) else { return }
+        let b = items
         items.swapAt(i, j); save()
+        record(b, "순서 바꾸기")
     }
 }
 
@@ -513,6 +575,7 @@ struct ListView: View {
                     dragID = item.id
                     dragStartMid = rowFrames[item.id]?.midY ?? v.startLocation.y
                     editing = nil
+                    store.beginDrag()
                 }
                 dragY = dragStartMid + v.translation.height
                 guard let cur = store.items.firstIndex(where: { $0.id == item.id }) else { return }
@@ -525,7 +588,7 @@ struct ListView: View {
             }
             .onEnded { _ in
                 withAnimation(.easeOut(duration: 0.12)) { dragID = nil }
-                store.save()
+                store.endDrag()
             }
     }
 
@@ -586,7 +649,7 @@ struct ListView: View {
 
             // ✕ 자리는 늘 비워 둠 (마우스 올릴 때 글자 줄이 바뀌지 않게) — 안 보일 땐 투명·안 눌림
             if editing != item.id {
-                Button { store.remove(item.id) } label: {
+                Button { store.remove(item.id); actions.focusPanel() } label: {   // 지운 뒤 바로 ⌘Z가 되게 키보드를 받음
                     Image(systemName: "xmark")
                         .font(.system(size: f(10), weight: .bold))
                         .foregroundColor(.white.opacity(0.75))
@@ -625,7 +688,12 @@ struct ListView: View {
             Button("위로") { store.move(item.id, by: -1) }
             Button("아래로") { store.move(item.id, by: 1) }
             Divider()
-            Button("삭제") { store.remove(item.id) }
+            Button("삭제") { store.remove(item.id); actions.focusPanel() }
+            if let t = store.undoTitle {
+                Divider()
+                Button(t + "  ⌘Z") { store.undoLast() }
+            }
+            if let t = store.redoTitle { Button(t + "  ⇧⌘Z") { store.redoLast() } }
         }
         .zIndex(dragID == item.id ? 1 : 0)
     }
@@ -770,12 +838,40 @@ final class Panel: NSPanel {
             let isText = isTextInput(hit)
             if isText && !isKeyWindow { makeKey() }
             inputLog("클릭 \(hit.map { String(describing: type(of: $0)) } ?? "-") 입력칸=\(isText) 키창=\(isKeyWindow)")
+        } else if e.type == .keyDown, handleCommandKey(e) {
+            return
         } else if e.type == .keyDown {
             // 글자는 적지 않음: 키가 어디로 가는지만
             let fr = firstResponder
             if !(fr is NSTextView) { inputLog("키 입력 갈 곳 없음 (받는 곳: \(fr.map { String(describing: type(of: $0)) } ?? "-"))") }
         }
         super.sendEvent(e)
+    }
+
+    // ⌘Z ⇧⌘Z ⌘X ⌘C ⌘V ⌘A — 화면 맨 위 메뉴가 없어도(다른 앱이 앞에 있어도) 되게 직접 처리
+    // 한글 입력 중이어도 되게 글자가 아니라 키 자리(keyCode)로 봄
+    var listUndo: (() -> Void)?
+    var listRedo: (() -> Void)?
+    func handleCommandKey(_ e: NSEvent) -> Bool {
+        let m = e.modifierFlags.intersection([.command, .shift, .option, .control])
+        guard m == .command || m == [.command, .shift] else { return false }
+        let shift = m.contains(.shift)
+        let tv = firstResponder as? NSTextView
+        switch e.keyCode {
+        case 6:   // Z
+            // 입력칸에 글자가 있으면 그 글자 되돌리기, 아니면 목록(지우기·체크·추가·순서) 되돌리기
+            if let tv, !tv.string.isEmpty, let um = tv.undoManager, shift ? um.canRedo : um.canUndo {
+                shift ? um.redo() : um.undo()
+            } else {
+                shift ? listRedo?() : listUndo?()
+            }
+            return true
+        case 7 where !shift: if let tv { tv.cut(nil) }; return tv != nil          // X
+        case 8 where !shift: if let tv { tv.copy(nil) }; return tv != nil         // C
+        case 9 where !shift: if let tv { tv.paste(nil) }; return tv != nil        // V
+        case 0 where !shift: if let tv { tv.selectAll(nil) }; return tv != nil    // A
+        default: return false
+        }
     }
 }
 
@@ -862,6 +958,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         panel.becomesKeyOnlyIfNeeded = true   // 글 입력칸을 누를 때만 키보드를 받음 (FCP 단축키 안 가로챔)
         panel.delegate = self
         panel.alphaValue = CGFloat(ud.object(forKey: "alpha") as? Double ?? 1.0)
+        panel.listUndo = { [weak self] in self?.store.undoLast() }
+        panel.listRedo = { [weak self] in self?.store.redoLast() }
 
         let actions = AppActions(
             menu: { [unowned self] in self.buildMenu() },
@@ -913,6 +1011,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         appMenu.addItem(NSMenuItem(title: "할일목록 종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         appItem.submenu = appMenu
         main.addItem(appItem)
+        // 편집 메뉴 (단축키는 창이 직접 받음, 여기는 메뉴로 누를 때용)
+        let editItem = NSMenuItem()
+        let editMenu = NSMenu(title: "편집")
+        editMenu.delegate = self
+        editItem.submenu = editMenu
+        main.addItem(editItem)
+        self.editMenu = editMenu
         NSApp.mainMenu = main
     }
 
@@ -926,13 +1031,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? { buildMenu() }
 
     // 상단바 메뉴를 열 때마다 새로 채움
+    var editMenu: NSMenu?
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        buildMenu().items.forEach { it in it.menu?.removeItem(it); menu.addItem(it) }
+        let src = menu === editMenu ? undoItems() : buildMenu().items
+        src.forEach { it in it.menu?.removeItem(it); menu.addItem(it) }
+    }
+
+    // 실행 취소 / 다시 실행 메뉴 항목 (할 수 없으면 흐리게)
+    func undoItems() -> [NSMenuItem] {
+        let u = menuItem(store.undoTitle ?? "실행 취소") { [weak self] in self?.store.undoLast() }
+        u.keyEquivalent = "z"; u.keyEquivalentModifierMask = [.command]
+        let r = menuItem(store.redoTitle ?? "다시 실행") { [weak self] in self?.store.redoLast() }
+        r.keyEquivalent = "z"; r.keyEquivalentModifierMask = [.command, .shift]
+        if store.undoTitle == nil { u.action = nil }
+        if store.redoTitle == nil { r.action = nil }
+        return [u, r]
     }
 
     func buildMenu() -> NSMenu {
         let m = NSMenu()
+        m.autoenablesItems = false
+        undoItems().forEach { $0.isEnabled = $0.action != nil; m.addItem($0) }
+        m.addItem(menuItem("지운 항목 보기 (지운 항목.md)") { [weak self] in
+            guard let self else { return }
+            let u = self.store.url.deletingLastPathComponent().appendingPathComponent("지운 항목.md")
+            if FileManager.default.fileExists(atPath: u.path) { NSWorkspace.shared.open(u) }
+            else { NSWorkspace.shared.open(u.deletingLastPathComponent()) }
+        })
+        m.addItem(.separator())
         let theme = ud.string(forKey: "theme") ?? Theme.ggd.rawValue
         // 디자인 › 기본 / 구스구스덕 ▸ (맵 색: 갈색·초록·보라·회색) / 어몽어스
         let sk = ud.string(forKey: "ggdSkin") ?? "brown"
