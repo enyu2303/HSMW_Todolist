@@ -1,4 +1,4 @@
-# XKD_Todolist (할일목록)
+# HSMW_Todolist (할일목록)
 
 화면 왼쪽 위에 항상 떠 있는 체크리스트 앱. 게임 업무창처럼 보이는 디자인 3종을 고를 수 있음.
 
@@ -12,7 +12,7 @@
 
 - `main.swift` — Mac판 전체 (SwiftUI + NSPanel, 메뉴 막대 아이콘, 설정 창)
 - `build.sh` — Mac 앱 빌드 → `할일목록.app` (애플 칩·인텔 따로 빌드해서 lipo로 합침, ad-hoc 서명)
-- `make-dmg.sh` — build.sh를 돌린 뒤 설치 파일 → `배포/XKD_Todolist_V1-mac.dmg` (다른 판은 `V=V2 bash make-dmg.sh`)
+- `make-dmg.sh` — build.sh를 돌린 뒤 설치 파일 → `배포/혼세마왕_할일목록_V1-mac.dmg` (다른 판은 `V=V2 bash make-dmg.sh`)
 - `fonts/` — Noto Sans KR · Arimo (둘 다 OFL, 라이선스 파일 포함). Mac 앱의 Contents/Resources/Fonts에 복사됨
 - `win/` — Windows판 (Electron 33.2.1 + electron-builder 25.1.8). Mac판과 기능·디자인이 같음
   - `main.js` 창·트레이·메뉴·파일 저장 / `app.js` 목록 화면 / `style.css` 디자인 / `settings.html` 설정 창 / `preload.js` / `icon.js` (트레이·설치 아이콘 PNG를 그려 `build/icon.png`로 저장)
@@ -32,8 +32,8 @@
 
 결과는 `win/dist/`의 `TodoList-Setup-1.0.0.exe`(설치판)와 `TodoList-Portable-1.0.0.exe`(설치 없이 실행). 배포할 때 이름을 바꿈:
 
-- `XKD_Todolist_V1-windows-설치.exe`
-- `XKD_Todolist_V1-windows-설치없이실행.exe`
+- `혼세마왕_할일목록_V1-windows-설치.exe`
+- `혼세마왕_할일목록_V1-windows-설치없이실행.exe`
 
 참고: wine이 없으면 exe 파일 아이콘은 못 바꿔서(`signAndEditExecutable: false`) Electron 기본 아이콘으로 나옴. 트레이와 설치 프로그램 아이콘은 직접 그린 것.
 
