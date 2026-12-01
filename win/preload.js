@@ -1,7 +1,9 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
   init: () => ipcRenderer.invoke('init'),
-  setItems: items => ipcRenderer.send('set-items', items),
+  setItems: (items, name, gone) => ipcRenderer.send('set-items', items, name, gone),
+  undo: () => ipcRenderer.send('undo'),
+  redo: () => ipcRenderer.send('redo'),
   setSettings: patch => ipcRenderer.send('set-settings', patch),
   resize: (w, h) => ipcRenderer.send('resize', w, h),
   moveStart: () => ipcRenderer.send('move-start'),

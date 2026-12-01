@@ -51,6 +51,46 @@ loadItems();
 let win = null, setWin = null, tray = null;
 const send = (ch, ...a) => { for (const w of [win, setWin]) if (w && !w.isDestroyed()) w.webContents.send(ch, ...a); };
 
+// ── 실행 취소 (Mac판과 같음): 바꾸기 직전 목록을 통째로 기억했다가 되돌림, 100번까지, 앱을 끄면 사라짐 ──
+const undoStack = [], redoStack = [];
+const clone = l => l.map(i => ({ text: i.text, done: !!i.done }));
+const same = (a, b) => a.length === b.length && a.every((x, k) => x.text === b[k].text && x.done === b[k].done);
+function record(before, name) {
+  if (!name || same(before, items)) return;
+  undoStack.push({ items: clone(before), name });
+  if (undoStack.length > 100) undoStack.shift();
+  redoStack.length = 0;
+}
+function step(from, to) {
+  const e = from.pop();
+  if (!e) return;
+  to.push({ items: clone(items), name: e.name });   // 되돌린 걸 다시 실행할 수 있게
+  items = e.items; saveItems(); send('items', items);
+}
+const undoLast = () => step(undoStack, redoStack);
+const redoLast = () => step(redoStack, undoStack);
+function undoMenuItems() {
+  const u = undoStack[undoStack.length - 1], r = redoStack[redoStack.length - 1];
+  return [
+    { label: u ? `실행 취소: ${u.name}` : '실행 취소', accelerator: 'CmdOrCtrl+Z', registerAccelerator: false, enabled: !!u, click: undoLast },
+    { label: r ? `다시 실행: ${r.name}` : '다시 실행', accelerator: process.platform === 'darwin' ? 'Shift+Cmd+Z' : 'Ctrl+Y', registerAccelerator: false, enabled: !!r, click: redoLast },
+  ];
+}
+// 지운 글 보관 (앱을 껐다 켜도 찾을 수 있게): 같은 폴더 '지운 항목.md' 맨 뒤에 날짜와 함께
+const deletedFile = path.join(dataDir, '지운 항목.md');
+function keepDeleted(gone) {
+  if (!gone || !gone.length) return;
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const at = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  try { fs.appendFileSync(deletedFile, gone.map(i => `- [${i.done ? 'x' : ' '}] ${i.text}  (${at} 지움)`).join('\n') + '\n'); } catch (_) {}
+}
+function changeItems(list, name, gone) {
+  const b = clone(items);
+  items = clone(list); saveItems();
+  keepDeleted(gone);
+  record(b, name);
+}
+
 // 파일을 밖에서 고쳐도 반영
 fs.watchFile(todoFile, { interval: 1500 }, () => {
   if (mtime() !== lastMtime) { loadItems(); send('items', items); }
@@ -102,6 +142,9 @@ const THEMES = [['basic', '기본'], ['ggd', '구스구스덕'], ['amongus', '�
 function buildMenu() {
   const cur = screen.getDisplayMatching(win.getBounds()).id;
   return Menu.buildFromTemplate([
+    ...undoMenuItems(),
+    { label: '지운 항목 보기 (지운 항목.md)', click: () => shell.openPath(fs.existsSync(deletedFile) ? deletedFile : dataDir) },
+    { type: 'separator' },
     // 디자인 › 기본 / 구스구스덕 ▸ (맵 색) / 어몽어스
     { label: '디자인', submenu: THEMES.map(([k, t]) => k === 'ggd'
       ? { label: (S.theme === 'ggd' ? '✓ ' : '') + t, submenu: [['brown', '갈색'], ['green', '초록'], ['purple', '보라'], ['gray', '회색']].map(([c, ct]) => ({ label: ct, type: 'radio', checked: S.theme === 'ggd' && (S.ggdSkin || 'brown') === c, click: () => setS({ ggdSkin: c, theme: 'ggd' }) })) }
@@ -110,7 +153,7 @@ function buildMenu() {
     { label: win.isVisible() ? '숨기기' : '보이기', click: toggleHidden },
     { label: '설정 (폭 · 글자 크기 · 투명도)…', click: openSettings },
     { type: 'separator' },
-    { label: '완료한 항목 지우기', click: () => { items = items.filter(i => !i.done); saveItems(); send('items', items); } },
+    { label: '완료한 항목 지우기', click: () => { changeItems(items.filter(i => !i.done), '완료한 항목 지우기', items.filter(i => i.done)); send('items', items); } },
     { type: 'separator' },
     { label: '모니터', submenu: screen.getAllDisplays().map((d, i) => ({
       label: `모니터 ${i + 1} (${d.size.width}×${d.size.height})`, type: 'radio', checked: d.id === cur,
@@ -142,7 +185,9 @@ function openSettings() {
 
 // ── 화면과 주고받기 ──
 ipcMain.handle('init', () => ({ items, settings: S }));
-ipcMain.on('set-items', (_e, list) => { items = list; saveItems(); });
+ipcMain.on('set-items', (_e, list, name, gone) => changeItems(list, name, gone));
+ipcMain.on('undo', undoLast);
+ipcMain.on('redo', redoLast);
 ipcMain.on('set-settings', (_e, patch) => setS(patch));
 ipcMain.on('resize', (_e, w, h) => {
   if (!win) return;
@@ -171,6 +216,8 @@ ipcMain.on('row-menu', (_e, i, done) => {
     { label: '아래로', click: act('down') },
     { type: 'separator' },
     { label: '삭제', click: act('delete') },
+    { type: 'separator' },
+    ...undoMenuItems(),
   ]).popup({ window: win });
 });
 ipcMain.on('focus-win', () => win.focus());

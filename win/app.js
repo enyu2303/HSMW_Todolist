@@ -26,7 +26,12 @@ function withIds(list) {
     return { id, text: it.text, done: !!it.done };
   });
 }
-const commit = () => api.setItems(items.map(({ text, done }) => ({ text, done })));
+// name = 실행 취소 메뉴에 보일 이름, gone = 지운 항목 (지운 항목.md에 남김)
+const plain = l => l.map(({ text, done }) => ({ text, done }));
+const commit = (name, gone) => api.setItems(plain(items), name, gone ? plain(gone) : undefined);
+const short = t => [...t].length > 14 ? [...t].slice(0, 14).join('') + '…' : t;
+function removeAt(i) { const gone = items.splice(i, 1); commit(`'${short(gone[0].text)}' 삭제`, gone); render(); }
+function moveRow(i, j) { swap(i, j); commit('순서 바꾸기'); render(); }
 
 function icon(it) {
   if (S.theme === 'amongus') return '';
@@ -77,7 +82,7 @@ function render() {
     addin.addEventListener('keydown', e => {
       if (e.key === 'Enter' && !e.isComposing) {
         const t = newText.trim();
-        if (t) { items.push({ id: idSeq++, text: t, done: false }); commit(); }
+        if (t) { items.push({ id: idSeq++, text: t, done: false }); commit(`'${short(t)}' 추가`); }
         newText = ''; addFocused = true; render();
       } else if (e.key === 'Escape') { newText = ''; addin.value = ''; addin.blur(); api.blurWin(); }
     });
@@ -90,7 +95,11 @@ function render() {
     const fin = save => {
       if (done) return; done = true;
       const i = editing; editing = -1;
-      if (save && items[i]) { const t = ed.value.trim(); if (t) items[i].text = t; else items.splice(i, 1); commit(); }
+      if (save && items[i]) {
+        const t = ed.value.trim();
+        if (!t) { const gone = items.splice(i, 1); commit(`'${short(gone[0].text)}' 삭제`, gone); }
+        else if (t !== items[i].text) { items[i].text = t; commit(`'${short(t)}' 수정`); }
+      }
       render();
     };
     ed.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) fin(true); else if (e.key === 'Escape') fin(false); });
@@ -98,7 +107,11 @@ function render() {
   }
 }
 
-function toggle(i) { if (items[i]) { items[i].done = !items[i].done; commit(); render(); } }
+function toggle(i) {
+  if (!items[i]) return;
+  items[i].done = !items[i].done;
+  commit(`'${short(items[i].text)}' ${items[i].done ? '체크' : '체크 해제'}`); render();
+}
 function startEdit(i) { editing = i; api.focusWin(); render(); }
 
 // ── 마우스 ──
@@ -109,7 +122,7 @@ root.addEventListener('pointerdown', e => {
   const btn = e.target.closest('.btn');
   if (btn) { api.setSettings({ collapsed: !S.collapsed }); return; }
   const del = e.target.closest('.del');
-  if (del) { const i = +del.parentElement.dataset.i; items.splice(i, 1); commit(); render(); return; }
+  if (del) { removeAt(+del.parentElement.dataset.i); api.focusWin(); return; }   // 바로 Ctrl+Z로 되돌릴 수 있게 창이 키보드를 받음
   if (e.target.closest('.drag')) { moving = true; api.moveStart(); e.preventDefault(); return; }
   const row = e.target.closest('.row');
   if (row && editing < 0) {
@@ -145,7 +158,7 @@ window.addEventListener('pointerup', e => {
   if (moving) { moving = false; api.moveEnd(); return; }
   if (!rowDrag) return;
   const d = rowDrag; rowDrag = null;
-  if (d.active) { commit(); render(); return; }
+  if (d.active) { commit('순서 바꾸기'); render(); return; }
   // 그냥 누름: 아이콘 = 바로 체크 / 글자 = 체크 (두 번 누르면 수정)
   if (d.onIcon) { toggle(d.i); return; }
   if (tapTimer && tapRow === d.i) { clearTimeout(tapTimer); tapTimer = null; startEdit(d.i); return; }
@@ -163,9 +176,21 @@ api.on('row-action', (a, i) => {
   if (!items[i]) return;
   if (a === 'toggle') toggle(i);
   else if (a === 'edit') startEdit(i);
-  else if (a === 'delete') { items.splice(i, 1); commit(); render(); }
-  else if (a === 'up' && i > 0) { swap(i, i - 1); commit(); render(); }
-  else if (a === 'down' && i < items.length - 1) { swap(i, i + 1); commit(); render(); }
+  else if (a === 'delete') { removeAt(i); api.focusWin(); }
+  else if (a === 'up' && i > 0) moveRow(i, i - 1);
+  else if (a === 'down' && i < items.length - 1) moveRow(i, i + 1);
+});
+
+// 실행 취소: Ctrl+Z / 다시 실행: Ctrl+Y · Ctrl+Shift+Z (Mac에서 돌릴 땐 ⌘). 한글 입력 중이어도 되게 글자 대신 키 자리(code)로 봄
+// 입력칸에 글자가 있으면 그 칸 안의 글자 되돌리기(기본 동작)로 둠
+window.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing) return;
+  const z = e.code === 'KeyZ', y = e.code === 'KeyY';
+  if (!z && !y) return;
+  const t = document.activeElement;
+  if (t && t.tagName === 'INPUT' && t.value) return;
+  e.preventDefault();
+  if (y || e.shiftKey) api.redo(); else api.undo();
 });
 // 추가 칸에 치는 중이면 다시 그리지 않음 (칸이 새로 만들어지면 조합 중인 한글이 날아감) — Enter 칠 때 같이 반영됨
 api.on('items', list => { items = withIds(list); if (!rowDrag && editing < 0 && !(addFocused && newText)) render(); });
