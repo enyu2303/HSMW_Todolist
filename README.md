@@ -8,8 +8,8 @@
 
 | 컴퓨터 | 파일 |
 |---|---|
-| Mac (macOS 13 이상, 애플 칩·인텔 둘 다) | `혼세마왕_할일목록_V1-mac.dmg` → 열고 할일목록을 응용 프로그램 폴더로 끌기 |
-| Windows 10·11 (64비트) | `혼세마왕_할일목록_V1-windows-설치.exe` (설치판) 또는 `-설치없이실행.exe` (받아서 바로 실행) |
+| Mac (macOS 13 이상, 애플 칩·인텔 둘 다) | `HSMW_Todolist_V1-mac.dmg` → 열고 할일목록을 응용 프로그램 폴더로 끌기 |
+| Windows 10·11 (64비트) | `HSMW_Todolist_V1-windows-setup.exe` (설치판) 또는 `HSMW_Todolist_V1-windows-portable.exe` (받아서 바로 실행) |
 
 서명을 안 한 앱이라 처음 열 때 경고가 뜰 수 있어요.
 
@@ -58,6 +58,7 @@ Mac에서 Windows판을 미리 돌려 보려면 `cd win && npx electron .` (Mac�
 ## 배포
 
 설치 파일 세 개(dmg 약 7MB, exe 약 86MB × 2)는 저장소 안에 넣지 않고 **GitHub Releases**에 첨부함. `.gitignore`가 빌드 결과물(`win/node_modules`, `win/dist`, `배포/`, `할일목록.app`)을 빼 둠
+- GitHub Releases는 한글 파일 이름을 못 받아서 올릴 때 `HSMW_Todolist_V1-mac.dmg` · `-windows-setup.exe` · `-windows-portable.exe`로 바꿔 올림(표시 이름은 한글 라벨)
 
 ## 앱 아이콘
 
