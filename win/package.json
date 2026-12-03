@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "화면 왼쪽 위에 항상 떠 있는 업무 목록",
   "main": "main.js",
-  "author": "EDIT",
+  "author": "혼세마왕",
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
